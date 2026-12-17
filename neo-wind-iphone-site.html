@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050510">
+<title>NEO WIND • Crypto Dashboard</title>
+<script src="https://unpkg.com/lightweight-charts@5.0.8/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root{--bg:#050510;--panel:#101025;--cyan:#00eaff;--pink:#ff3ca6;--lime:#b8ff45;--muted:#9aa3bd;--text:#e8edff;--line:#26304a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#10152d 0,#050510 55%);color:var(--text);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);min-height:100vh}
+header{text-align:center;padding:20px 12px 12px}h1{margin:0;font-size:clamp(1.8rem,8vw,2.5rem);letter-spacing:4px;font-weight:900;background:linear-gradient(90deg,var(--cyan),var(--pink),var(--lime));-webkit-background-clip:text;background-clip:text;color:transparent}.sub{font-size:.72rem;letter-spacing:1.5px;color:var(--muted);margin-top:5px}
+main{max-width:1100px;margin:auto;padding:0 10px 24px}.panel{background:rgba(16,16,37,.94);border:1px solid #26304a;border-radius:14px;padding:12px;margin:10px 0;box-shadow:0 8px 26px #0005}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:9px}.controls select,.controls button{min-height:44px;width:100%;border:1px solid #36516b;border-radius:9px;background:#090d1c;color:var(--cyan);font-size:15px;font-weight:700;padding:9px}.controls button.active{background:var(--cyan);color:#001016}.controls .wide{grid-column:span 2}.statusline{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:.78rem;color:var(--muted);padding:4px 2px 0}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#f4b942;margin-right:6px}.dot.ok{background:var(--lime)}.dot.bad{background:var(--pink)}
+.chart-title{display:flex;justify-content:space-between;align-items:center;margin:2px 2px 8px;font-size:.85rem;font-weight:700}.chart-wrap{height:340px;min-height:280px;width:100%;overflow:hidden;border-radius:9px;background:#090d1b}#chart{width:100%;height:100%}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.card{background:rgba(16,16,37,.96);border:1px solid #26304a;border-radius:12px;padding:12px;min-width:0}.card h2{font-size:.68rem;letter-spacing:1px;color:var(--muted);margin:0 0 7px}.value{font-size:clamp(1.05rem,5vw,1.45rem);font-weight:800;overflow-wrap:anywhere}.small{font-size:.72rem;color:var(--muted);margin-top:5px}.up{color:var(--lime)}.down{color:var(--pink)}.neutral{color:var(--cyan)}
+.signal{font-size:1rem;font-weight:900;letter-spacing:.5px;border-radius:8px;padding:10px 7px;text-align:center;background:#20243a;color:var(--muted)}.signal.high{background:#b8ff45;color:#071000}.signal.low{background:#ff3ca6;color:#18000c}.signal.wait{background:#20243a;color:#b8c0d8}
+.windbar{height:9px;background:#252a3d;border-radius:20px;overflow:hidden;margin-top:9px}.windfill{height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--lime),var(--pink));transition:width .25s}
+.note{font-size:.78rem;line-height:1.45;color:#bac3dc}.notice{border-left:3px solid var(--cyan);padding:9px 10px;background:#0b1222;border-radius:6px;margin-top:10px}.error{color:#ff8fbd}.footer{text-align:center;color:#7f89a5;font-size:.7rem;padding:14px 8px 22px;line-height:1.5}
+button:focus-visible,select:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+@media(min-width:650px){.controls{grid-template-columns:2fr 1fr 1fr 1fr 1fr}.controls .wide{grid-column:auto}.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.chart-wrap{height:430px}}
+</style>
+</head>
+<body>
+<header><h1>NEO WIND</h1><div class="sub">5-MINUTE / 15-MINUTE CRYPTO MARKET DASHBOARD</div></header>
+<main>
+<section class="panel">
+ <div class="controls">
+  <select id="symbol" aria-label="Crypto pair">
+   <option value="BTCUSDT">BTC / USDT</option><option value="ETHUSDT">ETH / USDT</option><option value="SOLUSDT">SOL / USDT</option><option value="BNBUSDT">BNB / USDT</option><option value="XRPUSDT">XRP / USDT</option><option value="DOGEUSDT">DOGE / USDT</option>
+  </select>
+  <button id="tf5" type="button">5 MIN</button><button id="tf15" class="active" type="button">15 MIN</button>
+  <button id="refresh" class="wide" type="button">↻ REFRESH NOW</button>
+ </div>
+ <div class="statusline"><span><i id="statusDot" class="dot"></i><span id="status">Connecting to market data…</span></span><span id="updated">Not updated yet</span></div>
+</section>
+<section class="panel">
+ <div class="chart-title"><span id="chartHeading">BTC / USDT • 15 MIN</span><span id="candleTimer">Next candle: --:--</span></div>
+ <div class="chart-wrap"><div id="chart"></div></div>
+</section>
+<section class="grid">
+ <div class="card"><h2>LAST PRICE</h2><div class="value" id="price">--</div><div class="small" id="change">Waiting for data</div></div>
+ <div class="card"><h2>RECENT RANGE HIGH</h2><div class="value down" id="high">--</div><div class="small" id="highDist">--</div></div>
+ <div class="card"><h2>RECENT RANGE LOW</h2><div class="value neutral" id="low">--</div><div class="small" id="lowDist">--</div></div>
+ <div class="card"><h2>WIND MOMENTUM</h2><div class="value" id="windDir">--</div><div class="windbar"><div class="windfill" id="windFill"></div></div><div class="small" id="windStr">Strength --</div></div>
+ <div class="card"><h2>HIGH SETUP</h2><div class="signal wait" id="takeHigh">WAIT</div><div class="small">Possible upward setup — not a prediction</div></div>
+ <div class="card"><h2>LOW SETUP</h2><div class="signal wait" id="takeLow">WAIT</div><div class="small">Possible downward setup — not a prediction</div></div>
+ <div class="card"><h2>RSI (14)</h2><div class="value" id="rsi">--</div><div class="small" id="rsiNote">Momentum oscillator</div></div>
+ <div class="card"><h2>RANGE POSITION</h2><div class="value" id="rangePct">--</div><div class="small">Position between recent high and low</div></div>
+</section>
+<section class="panel">
+ <div class="note"><strong>How to read NEO WIND:</strong> HIGH setup means price is near the bottom of the recent range with RSI and momentum conditions supporting a possible bounce. LOW setup means price is near the top of the range with conditions supporting a possible pullback. WAIT means the conditions do not line up.</div>
+ <div class="notice note"><strong>Important:</strong> These are rule-based indicators, not win probabilities or guaranteed trade calls. The dashboard uses public spot-market candles; it does not read Kalshi/Polymarket contract prices, fees, order books, or place trades. Always verify the market and risk before acting.</div>
+ <div class="small" id="error" role="status" aria-live="polite"></div>
+</section>
+</main>
+<div class="footer">Public market data • Auto-refresh every 30 seconds • For research and testing only</div>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const chartEl = $('chart');
+let chart, candleSeries, candles = [], currentSymbol = 'BTCUSDT', currentTF = '15m';
+let refreshTimer, clockTimer, busy = false, lastUpdated = null;
+
+function setStatus(message, kind='wait') {
+ $('status').textContent = message;
+ $('statusDot').className = 'dot' + (kind === 'ok' ? ' ok' : kind === 'bad' ? ' bad' : '');
+}
+function formatPrice(n) {
+ return Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:n >= 100 ? 2 : 5});
+}
+function initChart() {
+ if (!window.LightweightCharts) throw new Error('Chart library did not load. Check your internet connection and reload.');
+ if (chart) chart.remove();
+ chart = LightweightCharts.createChart(chartEl,{
+  width:chartEl.clientWidth,height:chartEl.clientHeight,
+  layout:{background:{type:'solid',color:'#090d1b'},textColor:'#aeb8d0'},
+  grid:{vertLines:{color:'#182039'},horzLines:{color:'#182039'}},
+  rightPriceScale:{borderColor:'#26304a'},
+  timeScale:{borderColor:'#26304a',timeVisible:true,secondsVisible:false},
+  crosshair:{mode:LightweightCharts.CrosshairMode.Normal},
+  handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},
+  handleScale:{axisPressedMouseMove:true,mouseWheel:true,pinch:true}
+ });
+ candleSeries = chart.addSeries(LightweightCharts.CandlestickSeries,{
+  upColor:'#00eaff',downColor:'#ff3ca6',borderVisible:false,
+  wickUpColor:'#00eaff',wickDownColor:'#ff3ca6'
+ });
+}
+function calcRSI(closes, period=14) {
+ if (closes.length < period+1) return null;
+ let gain=0,loss=0;
+ for(let i=1;i<=period;i++){const d=closes[i]-closes[i-1];if(d>0)gain+=d;else loss-=d;}
+ let avgGain=gain/period,avgLoss=loss/period;
+ for(let i=period+1;i<closes.length;i++){
+  const d=closes[i]-closes[i-1],g=Math.max(d,0),l=Math.max(-d,0);
+  avgGain=(avgGain*(period-1)+g)/period;avgLoss=(avgLoss*(period-1)+l)/period;
+ }
+ if(avgLoss===0)return avgGain===0?50:100;
+ if(avgGain===0)return 0;
+ const rs=avgGain/avgLoss;return 100-(100/(1+rs));
+}
+async function fetchCandles(base,symbol,interval) {
+ const url=`https://${base}/api/v3/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=100`;
+ const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),12000);
+ try {
+  const response=await fetch(url,{cache:'no-store',signal:controller.signal});
+  if(!response.ok)throw new Error(`${base} returned HTTP ${response.status}`);
+  const data=await response.json();
+  if(!Array.isArray(data)||!data.length)throw new Error('The market-data service returned no candles.');
+  return data;
+ } finally {clearTimeout(timeout);}
+}
+async function loadData() {
+ if(busy)return;busy=true;$('refresh').textContent='LOADING…';$('error').textContent='';
+ setStatus('Updating market data…');
+ try {
+  let data, source='';
+  try{data=await fetchCandles('api.binance.com',currentSymbol,currentTF);source='Binance';}
+  catch(primaryError){
+   try{data=await fetchCandles('api.binance.us',currentSymbol,currentTF);source='Binance US';}
+   catch(backupError){throw new Error(`Could not reach Binance market data. ${primaryError.message}; backup: ${backupError.message}`);}
+  }
+  candles=data.map(d=>({time:Math.floor(Number(d[0])/1000),open:+d[1],high:+d[2],low:+d[3],close:+d[4]}));
+  if(!candles.every(c=>Number.isFinite(c.close)&&Number.isFinite(c.time)))throw new Error('Market data was incomplete or invalid.');
+  candleSeries.setData(candles);chart.timeScale().fitContent();updateIndicators();
+  lastUpdated=new Date();$('updated').textContent='Updated '+lastUpdated.toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'});
+  setStatus('Live connection • '+source,'ok');
+ } catch(err) {
+  console.error(err);setStatus('Market data unavailable','bad');
+  $('error').textContent=err.name==='AbortError'?'Connection timed out. Check your internet and tap Refresh.':err.message+' Try again in a moment.';
+  if(!candles.length)$('price').textContent='NO DATA';
+ } finally {busy=false;$('refresh').textContent='↻ REFRESH NOW';}
+}
+function setSignal(el,active,label,kind) {
+ el.textContent=active?label:'WAIT';el.className='signal '+(active?kind:'wait');
+}
+function updateIndicators() {
+ if(candles.length<20)return;
+ const last=candles[candles.length-1],prev=candles[candles.length-2],price=last.close;
+ const change=prev.close?((price-prev.close)/prev.close)*100:0;
+ $('price').textContent=formatPrice(price);
+ $('change').textContent=(change>0?'+':'')+change.toFixed(2)+'% vs previous candle';
+ $('change').className='small '+(change>0?'up':change<0?'down':'');
+ const recent=candles.slice(-20),periodHigh=Math.max(...recent.map(c=>c.high)),periodLow=Math.min(...recent.map(c=>c.low));
+ const range=periodHigh-periodLow,pos=range>0?(price-periodLow)/range:.5;
+ $('high').textContent=formatPrice(periodHigh);$('low').textContent=formatPrice(periodLow);
+ $('highDist').textContent=(((periodHigh-price)/price)*100).toFixed(2)+'% above price';
+ $('lowDist').textContent=(((price-periodLow)/price)*100).toFixed(2)+'% below price';
+ $('rangePct').textContent=(pos*100).toFixed(1)+'%';
+ const closes=candles.map(c=>c.close),rsi=calcRSI(closes);
+ $('rsi').textContent=rsi===null?'--':rsi.toFixed(1);
+ $('rsiNote').textContent=rsi===null?'Not enough candles':rsi<30?'Oversold zone':rsi>70?'Overbought zone':'Middle range';
+ const momentumBars=closes.slice(-6);let mom=0;
+ for(let i=1;i<momentumBars.length;i++)mom+=(momentumBars[i]-momentumBars[i-1])/momentumBars[i-1];
+ mom=mom/Math.max(1,momentumBars.length-1);
+ const strength=Math.min(100,Math.abs(mom)*5000),dir=mom>.0005?'BULL':mom<-.0005?'BEAR':'FLAT';
+ $('windDir').textContent=dir;$('windDir').className='value '+(dir==='BULL'?'up':dir==='BEAR'?'down':'neutral');
+ $('windFill').style.width=strength+'%';$('windStr').textContent='Strength '+strength.toFixed(0)+'/100';
+ // These are setup filters only, not calibrated probabilities.
+ const takeHigh=pos<.30&&rsi!==null&&rsi<42&&dir!=='BEAR';
+ const takeLow=pos>.70&&rsi!==null&&rsi>58&&dir!=='BULL';
+ setSignal($('takeHigh'),takeHigh,'HIGH SETUP','high');
+ setSignal($('takeLow'),takeLow,'LOW SETUP','low');
+}
+function setTF(tf) {
+ currentTF=tf;$('tf5').classList.toggle('active',tf==='5m');$('tf15').classList.toggle('active',tf==='15m');
+ $('chartHeading').textContent=currentSymbol.replace('USDT',' / USDT')+' • '+(tf==='5m'?'5':'15')+' MIN';
+ loadData();
+}
+$('symbol').addEventListener('change',e=>{currentSymbol=e.target.value;$('chartHeading').textContent=currentSymbol.replace('USDT',' / USDT')+' • '+(currentTF==='5m'?'5':'15')+' MIN';loadData();});
+$('tf5').addEventListener('click',()=>setTF('5m'));
+$('tf15').addEventListener('click',()=>setTF('15m'));
+$('refresh').addEventListener('click',loadData);
+function updateCountdown(){
+ const interval=currentTF==='5m'?300:900,now=Math.floor(Date.now()/1000),remaining=interval-(now%interval);
+ $('candleTimer').textContent=`Next candle: ${String(Math.floor(remaining/60)).padStart(2,'0')}:${String(remaining%60).padStart(2,'0')}`;
+}
+function resizeChart(){if(chart&&chartEl.clientWidth>0)chart.applyOptions({width:chartEl.clientWidth,height:chartEl.clientHeight});}
+try{
+ initChart();
+ if('ResizeObserver'in window)new ResizeObserver(resizeChart).observe(chartEl);else window.addEventListener('resize',resizeChart);
+ updateCountdown();clockTimer=setInterval(updateCountdown,1000);
+ loadData();refreshTimer=setInterval(loadData,30000);
+}catch(err){setStatus('Dashboard setup error','bad');$('error').textContent=err.message;}
+})();
+</script>
+</body>
+</html>
